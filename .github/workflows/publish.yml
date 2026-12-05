@@ -1,0 +1,72 @@
+name: Publish Sileo repo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build index
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y dpkg-dev >/dev/null
+          if ! ls debs/*.deb >/dev/null 2>&1; then
+            echo "::error::debs/ 里没有 .deb"
+            exit 1
+          fi
+          rm -rf _site
+          mkdir -p _site
+          rsync -a --exclude '.git' --exclude '.github' --exclude 'debs' --exclude '_site' ./ _site/
+          cp -a debs _site/debs
+          dpkg-scanpackages --multiversion debs /dev/null > _site/Packages
+          gzip -9 -c _site/Packages > _site/Packages.gz
+          bzip2 -9 -c _site/Packages > _site/Packages.bz2
+          cd _site
+          {
+            echo "Origin: y1x1uge"
+            echo "Label: y1x1uge"
+            echo "Suite: stable"
+            echo "Version: 1.0"
+            echo "Codename: ios"
+            echo "Architectures: iphoneos-arm iphoneos-arm64"
+            echo "Components: main"
+            echo "Description: y1x1uge Sileo repo"
+            echo "MD5Sum:"
+            for f in Packages Packages.gz Packages.bz2; do
+              echo " $(md5sum "$f" | cut -d' ' -f1) $(stat -c%s "$f") $f"
+            done
+            echo "SHA256:"
+            for f in Packages Packages.gz Packages.bz2; do
+              echo " $(sha256sum "$f" | cut -d' ' -f1) $(stat -c%s "$f") $f"
+            done
+          } > Release
+          echo "--- done ---"
+          wc -l Packages Release
+          head -3 Packages
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/deploy-pages@v4
