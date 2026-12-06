@@ -27,7 +27,7 @@ jobs:
           git archive HEAD | tar -x -C _site
           cd _site
           rm -rf .github
-          dpkg-scanpackages --multiversion debs /dev/null > Packages
+          sudo dpkg-scanpackages --multiversion debs /dev/null > Packages
           bzip2 -kf Packages
           mkdir -p "$RUNNER_TEMP/indexes"
           cp Packages Packages.bz2 "$RUNNER_TEMP/indexes/"
