@@ -33,7 +33,7 @@ jobs:
           mkdir -p _site
           rsync -a --exclude '.git' --exclude '.github' --exclude 'debs' --exclude '_site' ./ _site/
           cp -a debs _site/debs
-          dpkg-scanpackages --multiversion debs /dev/null > _site/Packages
+          sudo dpkg-scanpackages --multiversion debs /dev/null > _site/Packages
           gzip -9 -c _site/Packages > _site/Packages.gz
           bzip2 -9 -c _site/Packages > _site/Packages.bz2
           cd _site
